@@ -10,6 +10,7 @@ from django.conf import settings
 from django.core.files.base import ContentFile
 from django.db import IntegrityError
 from django.db.models import Q, Sum
+from django.db.models.functions import ExtractWeekDay, TruncMonth
 from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
@@ -235,6 +236,161 @@ def api_get_transactions(request):
         return api_error("Внутренняя ошибка сервера", 500)
 
     return JsonResponse({"transactions": items})
+
+
+# ============================================================
+# АНАЛИТИКА (данные для графиков сайта и ВК-бота)
+# ============================================================
+
+MONTHS_RU = [
+    'янв', 'фев', 'мар', 'апр', 'май', 'июн',
+    'июл', 'авг', 'сен', 'окт', 'ноя', 'дек',
+]
+WEEKDAYS_RU = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
+ANALYTICS_PERIODS = ('month', 'quarter', 'year', 'all')
+
+
+def analytics_period_start(period, today):
+    """Возвращает начало периода или None для «всё время»."""
+    if period == 'month':
+        return today.replace(day=1)
+    if period == 'quarter':
+        first_month = ((today.month - 1) // 3) * 3 + 1
+        return today.replace(month=first_month, day=1)
+    if period == 'year':
+        return today.replace(month=1, day=1)
+    return None
+
+
+def build_analytics_payload(user, period='month'):
+    """Собирает те же данные, что и страница /finance/analytics/."""
+    today = timezone.localdate()
+    start = analytics_period_start(period, today)
+
+    qs = Transaction.objects.filter(user=user).select_related('category')
+    if start:
+        qs = qs.filter(date__gte=start, date__lte=today)
+
+    totals = qs.aggregate(
+        income=Sum('amount', filter=Q(category__type='income')),
+        expense=Sum('amount', filter=Q(category__type='expense')),
+    )
+    income = totals['income'] or Decimal('0')
+    expense = totals['expense'] or Decimal('0')
+
+    by_category = list(
+        qs.filter(category__type='expense')
+        .values('category__name', 'category__color', 'category__icon')
+        .annotate(total=Sum('amount'))
+        .order_by('-total')
+    )
+
+    # Последние 6 месяцев для графика динамики
+    months = []
+    for offset in range(5, -1, -1):
+        year = today.year
+        month = today.month - offset
+        while month <= 0:
+            month += 12
+            year -= 1
+        months.append((year, month))
+
+    first_month_date = date(months[0][0], months[0][1], 1)
+    monthly_rows = (
+        Transaction.objects.filter(user=user, date__gte=first_month_date)
+        .annotate(month=TruncMonth('date'))
+        .values('month', 'category__type')
+        .annotate(total=Sum('amount'))
+    )
+    monthly_map = {}
+    for row in monthly_rows:
+        key = (row['month'].year, row['month'].month, row['category__type'])
+        monthly_map[key] = float(row['total'] or 0)
+
+    monthly_labels = []
+    monthly_income = []
+    monthly_expense = []
+    for year, month in months:
+        monthly_labels.append(f'{MONTHS_RU[month - 1]} {year}')
+        monthly_income.append(monthly_map.get((year, month, 'income'), 0))
+        monthly_expense.append(monthly_map.get((year, month, 'expense'), 0))
+
+    # Расходы по дням недели (Пн..Вс)
+    weekday_rows = (
+        qs.filter(category__type='expense')
+        .annotate(weekday=ExtractWeekDay('date'))
+        .values('weekday')
+        .annotate(total=Sum('amount'))
+    )
+    weekday_values = [0.0] * 7
+    for row in weekday_rows:
+        index = (int(row['weekday']) + 5) % 7
+        weekday_values[index] = float(row['total'] or 0)
+
+    if start:
+        days = max((today - start).days + 1, 1)
+    else:
+        first_date = qs.order_by('date').values_list('date', flat=True).first()
+        days = max((today - first_date).days + 1, 1) if first_date else 1
+
+    return {
+        'period': period,
+        'income': float(income),
+        'expenses': float(expense),
+        'balance': float(income - expense),
+        'average_per_day': float((expense / Decimal(days)).quantize(Decimal('0.01'))),
+        'transactions_count': qs.count(),
+        'top_category': by_category[0]['category__name'] if by_category else None,
+        'has_data': bool(by_category or income or expense),
+        'chart_data': {
+            'category': {
+                'labels': [
+                    f"{row['category__icon'] or '💰'} {row['category__name']}"
+                    for row in by_category
+                ],
+                'values': [float(row['total'] or 0) for row in by_category],
+                'colors': [row['category__color'] or '#6366f1' for row in by_category],
+            },
+            'monthly': {
+                'labels': monthly_labels,
+                'income': monthly_income,
+                'expense': monthly_expense,
+            },
+            'weekday': {
+                'labels': WEEKDAYS_RU,
+                'values': weekday_values,
+            },
+        },
+    }
+
+
+@csrf_exempt
+@require_http_methods(["GET"])
+def api_get_analytics(request):
+    """Отдаёт данные графиков пользователя по его vk_id (для ВК-бота)."""
+    if not check_key(request):
+        return api_error("Invalid API key", 401)
+
+    try:
+        vk_id = parse_vk_id(request.GET.get("vk_id"))
+    except ValueError as e:
+        return api_error(str(e), 400)
+
+    profile = Profile.objects.filter(vk_id=vk_id).first()
+    if not profile:
+        return api_error("VK не привязан", 404)
+
+    period = request.GET.get("period") or "month"
+    if period not in ANALYTICS_PERIODS:
+        period = "month"
+
+    try:
+        payload = build_analytics_payload(profile.user, period)
+    except Exception:
+        logger.exception('Ошибка при построении аналитики для vk_id=%s', vk_id)
+        return api_error("Внутренняя ошибка сервера", 500)
+
+    return JsonResponse(payload)
 
 
 @csrf_exempt

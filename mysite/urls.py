@@ -15,6 +15,7 @@ urlpatterns = [
 
     path('api/add/', finance_api.api_add_transaction, name='api_add'),
     path('api/balance/', finance_api.api_get_balance, name='api_balance'),
+    path('api/analytics/', finance_api.api_get_analytics, name='api_analytics'),
     path('api/link/', finance_api.api_link_vk, name='api_link'),
     path('api/transactions/', finance_api.api_get_transactions, name='api_transactions'),
     path('api/users/by-vk/<int:vk_id>/', finance_api.api_get_user_by_vk, name='api_user_by_vk'),
