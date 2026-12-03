@@ -6,6 +6,14 @@ from .models import Profile
 
 class RegisterForm(UserCreationForm):
     email = forms.EmailField(required=True, label='Email')
+    consent = forms.BooleanField(
+        required=True,
+        label='Я согласен на обработку и передачу персональных данных',
+        error_messages={
+            'required': 'Для регистрации необходимо согласие на обработку и передачу персональных данных.',
+        },
+        widget=forms.CheckboxInput(attrs={'class': 'consent-checkbox'}),
+    )
 
     class Meta:
         model = User

@@ -7,7 +7,7 @@
     <meta name="theme-color" content="#0a0e27" id="themeColorMeta">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <title>{% block title %}Мой Бюджет{% endblock %}</title>
+    <title>{% block title %}KOPILKA{% endblock %}</title>
 
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%236366f1'/%3E%3Crect x='15' y='34' width='8' height='14' rx='2' fill='white'/%3E%3Crect x='28' y='25' width='8' height='23' rx='2' fill='white'/%3E%3Crect x='41' y='17' width='8' height='31' rx='2' fill='white'/%3E%3C/svg%3E">
 
@@ -32,7 +32,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{% static 'css/style.css' %}?v=20261123">
+    <link rel="stylesheet" href="{% static 'css/style.css' %}?v=20261203">
 </head>
 <body>
 
@@ -52,7 +52,7 @@
 
 <nav class="navbar">
     <div class="nav-inner">
-        <a href="{% url 'home' %}" class="logo">📊 <span>Бюджет</span></a>
+        <a href="{% url 'home' %}" class="logo">📊 <span>KOPILKA</span></a>
 
         <button class="hamburger" id="hamburger" aria-label="Меню" aria-expanded="false">
             <span></span>
@@ -122,7 +122,7 @@
 
 <footer>
     <div class="container footer-inner">
-        <p>© {% now "Y" %} Мой Бюджет · Сделано с ❤️ на Django</p>
+        <p>© {% now "Y" %} KOPILKA · Сделано с ❤️ на Django</p>
         <nav class="footer-nav" aria-label="Навигация в подвале">
             {% if user.is_authenticated %}
             <a href="{% url 'dashboard' %}">Дашборд</a>

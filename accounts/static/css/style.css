@@ -476,6 +476,45 @@ body.menu-open { overflow: hidden; }
 .auth-card .errorlist { list-style: none; color: var(--danger); font-size: 0.85rem; margin-top: 6px; }
 .auth-card .btn { width: 100%; margin-top: 12px; }
 
+/* Поля регистрации/входа, отрисованные через form-field */
+.auth-card .form-field { margin-bottom: 20px; }
+.auth-card .form-field > label {
+    display: block; margin-bottom: 8px;
+    font-size: 0.9rem; color: var(--text-muted); font-weight: 500;
+}
+.auth-card .form-field input[type="text"],
+.auth-card .form-field input[type="email"],
+.auth-card .form-field input[type="password"] {
+    width: 100%; padding: 14px 16px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary); font-size: 15px;
+    transition: all 0.3s;
+}
+.auth-card .form-field input[type="text"]:focus,
+.auth-card .form-field input[type="email"]:focus,
+.auth-card .form-field input[type="password"]:focus {
+    outline: none; border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-ring);
+    background: var(--bg-input-focus);
+}
+.auth-card .form-field input::placeholder { color: var(--text-muted); opacity: 0.65; }
+
+/* Согласие на обработку персональных данных */
+.auth-card .consent-field { margin: 4px 0 20px; }
+.auth-card .consent-label {
+    display: flex; align-items: flex-start; gap: 10px;
+    cursor: pointer; font-size: 0.85rem; line-height: 1.45;
+    color: var(--text-muted); font-weight: 500;
+}
+.auth-card .consent-label input[type="checkbox"] {
+    flex: 0 0 auto; width: 18px; height: 18px; margin: 2px 0 0;
+    accent-color: var(--accent); cursor: pointer;
+}
+.auth-card .consent-label span { flex: 1; }
+.auth-card .consent-field .errorlist { margin-top: 8px; }
+
 .auth-footer { text-align: center; margin-top: 24px; color: var(--text-muted); font-size: 0.95rem; }
 .auth-footer a { color: var(--accent); text-decoration: none; font-weight: 600; }
 .auth-footer a:hover { text-decoration: underline; }
